@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up MyTasks</title>
+<meta name="claude:search" content="Step-by-step visual guide to set up the MyTasks to-do app: turn on GitHub Pages, paste and deploy the Google Sheet script, connect the phone with a QR code, and install the app. Includes a copy button for the script.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#080b17);--card:light-dark(#fff,#121933);--card2:light-dark(#f4f6fd,#19213f);--ink:light-dark(#0b0d14,#eef0f8);--mute:light-dark(#5b6379,#9aa3bd);--line:light-dark(#e3e7f3,#232c4d);--acc:light-dark(#1240e0,#8fa6ff);--amber:#f2a900;--green:#11a36a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+a{color:var(--acc);font-weight:600}
+.hero{background:linear-gradient(135deg,#0b2db8,#1d5cff 60%,#3f8cff);color:#fff;padding:40px 20px 60px;border-radius:0 0 32px 32px}
+.hero>div,.wrap{max-width:860px;margin:0 auto}
+.hero h1{font-size:clamp(32px,6vw,48px)}
+.hero p{max-width:60ch;opacity:.9;font-size:17px;margin:12px 0 0}
+.wrap{padding:0 16px 60px;margin-top:-34px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:stretch;background:var(--card);border-radius:22px;padding:16px;box-shadow:0 10px 30px -18px #0b1a5a55}
+.node{background:var(--card2);border-radius:16px;padding:12px;text-align:center;position:relative}
+.node b{display:block;font:600 16px "Space Grotesk",Inter,sans-serif}
+.node span{font-size:13px;color:var(--mute)}
+.node .ic{width:40px;height:40px;border-radius:12px;margin:0 auto 8px;display:grid;place-items:center;color:#fff}
+.node:not(:last-child)::after{content:"⇄";position:absolute;right:-12px;top:50%;transform:translateY(-50%);z-index:1;color:var(--acc);font-weight:700;background:var(--card);border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:13px}
+@media(max-width:620px){.flow{grid-template-columns:1fr 1fr}.node:nth-child(2)::after{display:none}}
+.who{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 4px}
+.who span{font-size:14px;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--card);box-shadow:0 4px 12px -8px #0b1a5a55}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;background:var(--card);border-radius:22px;padding:20px;margin-top:16px;box-shadow:0 10px 30px -20px #0b1a5a55}
+.num{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:#fff;font:700 22px "Space Grotesk",Inter,sans-serif;background:linear-gradient(135deg,var(--c1),var(--c2))}
+.step h2{font-size:23px;margin-top:4px}
+.step .time{font-size:13px;color:var(--mute);font-weight:600;margin-top:4px}
+.step ol{padding-left:20px;margin:12px 0 0}
+.step li{margin:6px 0}
+.k{display:inline-block;font-weight:600;background:var(--card2);border:1px solid var(--line);border-radius:7px;padding:0 7px;font-size:14.5px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#0b2db8,#2f7bff);color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:14px;border:0;font:600 15px Inter,sans-serif;cursor:pointer;min-height:46px;margin-top:12px}
+.btn.alt{background:var(--card2);color:var(--ink);border:1.5px solid var(--line)}
+.note{background:color-mix(in srgb,var(--amber) 14%,transparent);border-radius:14px;padding:10px 14px;margin-top:12px;font-size:15px}
+.mock{margin-top:14px;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;font-size:13.5px;background:var(--card2)}
+.mock .bar{background:var(--line);padding:6px 10px;font-weight:600;color:var(--mute);font-size:12px}
+.mock .body{padding:12px;display:grid;gap:8px}
+.mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mfield{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:4px 10px}
+.hl{outline:3px solid var(--amber);outline-offset:2px;border-radius:8px}
+.side{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px}
+.side ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;color:var(--mute)}
+.side li{padding:3px 8px;border-radius:6px}
+.done{background:var(--card);border-radius:22px;padding:22px;margin-top:16px;text-align:center;box-shadow:0 10px 30px -20px #0b1a5a55}
+.done h2{font-size:24px}
+#copied{color:var(--green);font-weight:600;margin-left:10px}
+</style>
+</head>
+<body>
+<header class="hero"><div>
+<h1>Set up MyTasks</h1>
+<p>About 10 minutes, once. I've built the app, the sheet and the script. These are the few steps that need your own accounts.</p>
+</div></header>
+<main class="wrap">
+<div class="flow" aria-label="How the parts connect">
+ <div class="node"><div class="ic" style="background:#1240e0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div><b>App on your phone</b><span>Tick, drag, add by voice</span></div>
+ <div class="node"><div class="ic" style="background:#0aa5a5"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></div><b>Bridge script</b><span>Lives inside your sheet</span></div>
+ <div class="node"><div class="ic" style="background:#11a36a"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg></div><b>Google Sheet</b><span>Where your tasks live</span></div>
+ <div class="node"><div class="ic" style="background:#ff5a3c"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l2-4a7 7 0 1 1 3 3z"/></svg></div><b>Claude chat</b><span>"Add…" or "What's due today?"</span></div>
+</div>
+<div class="who"><span>Step 1 on GitHub</span><span>Steps 2 and 3 in your sheet</span><span>Step 4 on your phone</span></div>
+
+<section class="step" style="--c1:#1f2328;--c2:#57606a">
+ <div class="num">1</div>
+ <div>
+  <h2>Turn on the app's web address</h2>
+  <p class="time">GitHub · 1 minute · best on a computer</p>
+  <ol>
+   <li>Open the Pages settings of your MyTasks repository.</li>
+   <li>Under <b>Branch</b>, pick <span class="k">main</span> and <span class="k">/ (root)</span>, then press <span class="k">Save</span>.</li>
+   <li>Wait a minute or two. The app then lives at <b>ahmedoooov.github.io/MyTasks</b>.</li>
+  </ol>
+  <a class="btn" href="https://github.com/Ahmedoooov/MyTasks/settings/pages" target="_blank" rel="noopener">Open the Pages settings</a>
+  <div class="mock" aria-hidden="true"><div class="bar">GitHub · Settings</div><div class="body side">
+   <ul><li>General</li><li>Branches</li><li class="hl">Pages</li></ul>
+   <div style="display:grid;gap:8px"><b>Build and deployment</b><div class="mrow">Source: <span class="mfield">Deploy from a branch</span></div><div class="mrow">Branch: <span class="mfield hl">main</span><span class="mfield hl">/ (root)</span><span class="mfield hl">Save</span></div></div>
+  </div></div>
+  <p class="note">If GitHub says Pages needs an upgrade for private repositories, tell me and I'll sort it out with you.</p>
+ </div>
+</section>
+
+<section class="step" style="--c1:#0aa5a5;--c2:#34d1c4">
+ <div class="num">2</div>
+ <div>
+  <h2>Paste the bridge script into your sheet</h2>
+  <p class="time">Google Sheets · 2 minutes · on a computer</p>
+  <ol>
+   <li>Open your <b>ToDo App</b> sheet, then the menu <span class="k">Extensions</span> › <span class="k">Apps Script</span>.</li>
+   <li>Delete everything in the editor, press the button below, and paste.</li>
+   <li>Press the save icon (or <span class="k">Ctrl</span>+<span class="k">S</span>).</li>
+  </ol>
+  <button class="btn" id="copy">Copy the script</button><span id="copied" role="status"></span>
+  <br><a class="btn alt" href="https://docs.google.com/spreadsheets/d/1qVK5XntWtsWwM1oOVN9mlw9b924pXAUMunWvRd4akuA/edit" target="_blank" rel="noopener">Open the ToDo App sheet</a>
+ </div>
+</section>
+
+<section class="step" style="--c1:#11a36a;--c2:#3fd08f">
+ <div class="num">3</div>
+ <div>
+  <h2>Switch the script on</h2>
+  <p class="time">Apps Script · 3 minutes</p>
+  <ol>
+   <li>Top right, press <span class="k">Deploy</span> › <span class="k">New deployment</span>.</li>
+   <li>Next to "Select type", press the gear <span class="k"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span> and pick <span class="k">Web app</span>.</li>
+   <li>Set <b>Execute as</b> to <span class="k">Me</span> and <b>Who has access</b> to <span class="k">Anyone</span>, then press <span class="k">Deploy</span>.</li>
+   <li>Press <span class="k">Authorize access</span> and pick your Google account.</li>
+   <li>Google shows "Google hasn't verified this app". That's normal for a script you made yourself: press <span class="k">Advanced</span> › <span class="k">Go to … (unsafe)</span> › <span class="k">Allow</span>.</li>
+   <li>Copy the <b>Web app URL</b> it shows (it ends in <b>/exec</b>), then press <span class="k">Done</span>.</li>
+  </ol>
+  <div class="mock" aria-hidden="true"><div class="bar">New deployment</div><div class="body">
+   <div class="mrow">Select type <span class="mfield hl">⚙ Web app</span></div>
+   <div class="mrow">Execute as <span class="mfield hl">Me</span></div>
+   <div class="mrow">Who has access <span class="mfield hl">Anyone</span></div>
+   <div class="mrow"><span class="mfield hl" style="background:#1240e0;color:#fff;border-color:#1240e0">Deploy</span></div>
+  </div></div>
+  <p class="note">"Anyone" only lets the app reach the script without a Google sign-in. Every request must carry a secret code that only your phone gets, so nobody else can read or change your tasks.</p>
+ </div>
+</section>
+
+<section class="step" style="--c1:#ff5a3c;--c2:#ff8a5c">
+ <div class="num">4</div>
+ <div>
+  <h2>Connect your phone</h2>
+  <p class="time">Sheet + phone · 2 minutes</p>
+  <ol>
+   <li>Go back to the sheet's tab and reload it. A new menu <span class="k">To-do app</span> appears.</li>
+   <li>Press <span class="k">To-do app</span> › <span class="k">Connect phone</span>. If it asks, paste the Web app URL from step 3. Approve any Google prompt the first time.</li>
+   <li>A QR code appears. Scan it with your phone's camera.</li>
+   <li>MyTasks opens. Press <span class="k">Connect</span>, and your tasks load from the sheet.</li>
+   <li>Put it on your home screen: in Chrome press <span class="k">⋮</span> › <span class="k">Add to Home screen</span> (or <span class="k">Install app</span>).</li>
+  </ol>
+ </div>
+</section>
+
+<section class="done">
+ <h2>That's it</h2>
+ <p>From then on, use the app, or tell Claude "add … to my list" and "what's due today?". Both use the same sheet.</p>
+</section>
+</main>
+<script>
+const CODE = "/**\n * MyTasks: the bridge between the MyTasks app and this Google Sheet.\n *\n * Paste this whole file into Extensions > Apps Script of the \"ToDo App\" sheet,\n * then deploy it as a web app (Execute as: Me, Who has access: Anyone).\n * After that, use the sheet menu \"To-do app > Connect phone\".\n *\n * The app only talks to this script, and every call must carry the secret\n * connection code kept in Script Properties (TOKEN). The sheet is the database:\n * nothing is stored anywhere else.\n */\n\nvar APP_URL = 'https://ahmedoooov.github.io/MyTasks/';\n\n// Each tab the app uses: field name in the app, and header label in the sheet.\nvar TABS = {\n  projects: { sheet: 'Projects', fields: [['id', 'ID'], ['name', 'Name'], ['color', 'Color'], ['order', 'Order']] },\n  lists:    { sheet: 'Lists',    fields: [['id', 'ID'], ['pid', 'Project ID'], ['name', 'Name'], ['order', 'Order']] },\n  tasks:    { sheet: 'Tasks',    fields: [['id', 'ID'], ['lid', 'List ID'], ['title', 'Title'], ['notes', 'Notes'], ['due', 'Due'],\n                                          ['star', 'Star'], ['done', 'Done'], ['doneAt', 'Done at'], ['order', 'Order'], ['created', 'Created']] },\n  subs:     { sheet: 'Subtasks', fields: [['id', 'ID'], ['tid', 'Task ID'], ['text', 'Text'], ['done', 'Done'], ['order', 'Order']] }\n};\nvar BOOL = { star: true, done: true };\nvar NUM = { order: true };\nvar MAX_LEN = { notes: 5000 };\n\n/* ---------- Sheet menu ---------- */\n\nfunction onOpen() {\n  SpreadsheetApp.getUi().createMenu('To-do app')\n    .addItem('Connect phone', 'connectPhone')\n    .addSeparator()\n    .addItem('Change the web app address', 'changeWebAppUrl')\n    .addItem('Make a new connection code', 'newConnectionCode')\n    .addToUi();\n}\n\nfunction connectPhone() {\n  var ui = SpreadsheetApp.getUi();\n  var url = webAppUrl_();\n  if (!url) return;\n  var payload = Utilities.base64EncodeWebSafe(JSON.stringify({ u: url, t: token_() }));\n  var link = APP_URL + '#connect=' + payload;\n  var html = HtmlService.createHtmlOutput(\n    '<div style=\"font:15px Arial,sans-serif;text-align:center;color:#0b0d14\">' +\n    '<p style=\"margin:4px 0 12px\">Scan this with your phone camera.<br>It opens MyTasks already connected to this sheet.<\/p>' +\n    '<div id=\"qr\" style=\"display:inline-block;padding:12px;background:#fff;border-radius:12px;border:1px solid #dde3f5\"><\/div>' +\n    '<p style=\"margin:14px 0 6px\"><a href=\"' + link + '\" target=\"_blank\" style=\"color:#1240e0;font-weight:bold\">Open on this computer<\/a><\/p>' +\n    '<p style=\"color:#596178;font-size:12px;margin:10px 0 0\">Keep this code to yourself: anyone with it can see and change your tasks.<br>' +\n    'If it ever leaks, use \"Make a new connection code\" and connect again.<\/p><\/div>' +\n    '<script src=\"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js\"><\/script>' +\n    '<script>new QRCode(document.getElementById(\"qr\"),{text:' + JSON.stringify(link) + ',width:240,height:240,correctLevel:QRCode.CorrectLevel.L});<\/script>'\n  ).setWidth(380).setHeight(470);\n  ui.showModalDialog(html, 'Connect MyTasks');\n}\n\nfunction changeWebAppUrl() {\n  PropertiesService.getScriptProperties().deleteProperty('WEBAPP_URL');\n  webAppUrl_(true);\n}\n\nfunction newConnectionCode() {\n  var ui = SpreadsheetApp.getUi();\n  var ok = ui.alert('Make a new connection code?',\n    'Phones connected with the old code stop syncing until you connect them again with \"Connect phone\".',\n    ui.ButtonSet.OK_CANCEL);\n  if (ok !== ui.Button.OK) return;\n  PropertiesService.getScriptProperties().deleteProperty('TOKEN');\n  token_();\n  ui.alert('Done. Now use \"To-do app > Connect phone\" to connect again.');\n}\n\nfunction webAppUrl_(forceAsk) {\n  var props = PropertiesService.getScriptProperties();\n  var saved = props.getProperty('WEBAPP_URL');\n  if (saved && !forceAsk) return saved;\n  var auto = '';\n  try { auto = ScriptApp.getService().getUrl() || ''; } catch (err) {}\n  if (/^https:\\/\\/script\\.google\\.com\\/.+\\/exec$/.test(auto) && !forceAsk) {\n    props.setProperty('WEBAPP_URL', auto);\n    return auto;\n  }\n  var ui = SpreadsheetApp.getUi();\n  var r = ui.prompt('Web app address',\n    'Paste the \"Web app\" URL you got when you clicked Deploy (it ends in /exec).',\n    ui.ButtonSet.OK_CANCEL);\n  if (r.getSelectedButton() !== ui.Button.OK) return '';\n  var url = r.getResponseText().trim();\n  if (!/^https:\\/\\/script\\.google\\.com\\/.+\\/exec$/.test(url)) {\n    ui.alert('That doesn\\'t look like a web app address. It should start with https://script.google.com/ and end with /exec.');\n    return '';\n  }\n  props.setProperty('WEBAPP_URL', url);\n  return url;\n}\n\nfunction token_() {\n  var props = PropertiesService.getScriptProperties();\n  var t = props.getProperty('TOKEN');\n  if (!t) {\n    t = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');\n    props.setProperty('TOKEN', t);\n  }\n  return t;\n}\n\n/* ---------- Web app ---------- */\n\nfunction doGet(e) {\n  var p = (e && e.parameter) || {};\n  if (!p.t) {\n    return HtmlService.createHtmlOutput('<p style=\"font:16px Arial\">MyTasks is running. Open the app to use it.<\/p>');\n  }\n  if (p.t !== token_()) return json_({ ok: false, error: 'auth' });\n  var lock = LockService.getScriptLock();\n  lock.waitLock(20000);\n  try {\n    return json_({ ok: true, data: load_(), now: new Date().toISOString() });\n  } finally {\n    lock.releaseLock();\n  }\n}\n\nfunction doPost(e) {\n  var body;\n  try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad request' }); }\n  if (!body || body.t !== token_()) return json_({ ok: false, error: 'auth' });\n  var ops = Array.isArray(body.ops) ? body.ops.slice(0, 500) : [];\n  var lock = LockService.getScriptLock();\n  lock.waitLock(20000);\n  try {\n    var applied = applyOps_(ops);\n    SpreadsheetApp.flush();\n    return json_({ ok: true, applied: applied, data: load_(), now: new Date().toISOString() });\n  } catch (err) {\n    return json_({ ok: false, error: String(err && err.message || err) });\n  } finally {\n    lock.releaseLock();\n  }\n}\n\nfunction json_(o) {\n  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);\n}\n\n/* ---------- Reading ---------- */\n\n// Reads one tab into memory: its sheet, a header map, and rows keyed by ID.\nfunction table_(key) {\n  var def = TABS[key];\n  var ss = SpreadsheetApp.getActive();\n  var sh = ss.getSheetByName(def.sheet);\n  if (!sh) {\n    sh = ss.insertSheet(def.sheet);\n    sh.getRange(1, 1, 1, def.fields.length).setValues([def.fields.map(function (f) { return f[1]; })]);\n  }\n  var lastCol = Math.max(sh.getLastColumn(), 1);\n  var header = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0];\n  var col = {};\n  def.fields.forEach(function (f) {\n    var i = header.indexOf(f[1]);\n    if (i < 0) {                       // a missing column: add it at the end\n      lastCol += 1;\n      sh.getRange(1, lastCol).setValue(f[1]);\n      header.push(f[1]);\n      i = lastCol - 1;\n    }\n    col[f[0]] = i;\n  });\n  var lastRow = sh.getLastRow();\n  var values = lastRow > 1 ? sh.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues() : [];\n  var rows = [], byId = {};\n  values.forEach(function (v, i) {\n    var o = { _row: i + 2 };\n    def.fields.forEach(function (f) { o[f[0]] = String(v[col[f[0]]] || '').trim(); });\n    rows.push(o);\n    if (o.id) byId[o.id] = o;\n  });\n  return { key: key, def: def, sh: sh, col: col, width: lastCol, rows: rows, byId: byId, lastRow: lastRow };\n}\n\nfunction load_() {\n  var t = {};\n  Object.keys(TABS).forEach(function (k) { t[k] = table_(k); });\n  fixHandmade_(t);\n  var out = {};\n  Object.keys(TABS).forEach(function (k) {\n    out[k] = t[k].rows.filter(function (r) { return r.id; }).map(function (r) {\n      var o = {};\n      TABS[k].fields.forEach(function (f) {\n        var v = r[f[0]];\n        if (BOOL[f[0]]) v = /^(true|yes|1|x|\u2713|vrai|oui)$/i.test(v);\n        else if (NUM[f[0]]) v = v === '' ? null : Number(String(v).replace(',', '.'));\n        else if (f[0] === 'due') v = normDate_(v);\n        o[f[0]] = v;\n      });\n      return o;\n    });\n  });\n  return out;\n}\n\n// Rows typed by hand into the sheet may have no ID, or a task with no list.\n// Give them what the app needs so they show up and can be edited.\nfunction fixHandmade_(t) {\n  var stamp = Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHHmmss');\n  var n = 0;\n  var need = { projects: 'name', lists: 'name', tasks: 'title', subs: 'text' };\n  Object.keys(need).forEach(function (k) {\n    var tb = t[k];\n    tb.rows.forEach(function (r) {\n      if (!r.id && r[need[k]]) {\n        r.id = 'h' + stamp + '-' + (++n);\n        tb.sh.getRange(r._row, tb.col.id + 1).setValue(r.id);\n        tb.byId[r.id] = r;\n      }\n    });\n  });\n  var firstList = t.lists.rows.filter(function (r) { return r.id; })[0];\n  var inbox = t.lists.byId.inbox || firstList;\n  if (inbox) {\n    t.tasks.rows.forEach(function (r) {\n      if (r.id && (!r.lid || !t.lists.byId[r.lid])) {\n        r.lid = inbox.id;\n        t.tasks.sh.getRange(r._row, t.tasks.col.lid + 1).setValue(r.lid);\n      }\n    });\n  }\n}\n\n// Accepts 2026-12-31, 31/12/2026 or 31-12-2026, and returns 2026-12-31.\nfunction normDate_(s) {\n  s = String(s || '').trim();\n  if (!s) return '';\n  var m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);\n  if (m) return m[1] + '-' + pad_(m[2]) + '-' + pad_(m[3]);\n  m = s.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})$/);\n  if (m) return m[3] + '-' + pad_(m[2]) + '-' + pad_(m[1]);\n  return s;\n}\nfunction pad_(n) { return ('0' + n).slice(-2); }\n\n/* ---------- Writing ---------- */\n\n// ops: {o:'add', tab, row:{...}} | {o:'set', tab, id, f:{...}} | {o:'del', tab, id}\nfunction applyOps_(ops) {\n  var tables = {}, appends = {}, dels = {}, applied = 0;\n  function tb(k) { return tables[k] || (tables[k] = table_(k)); }\n\n  ops.forEach(function (op) {\n    if (!op || !TABS[op.tab]) return;\n    var t = tb(op.tab);\n    var ap = appends[op.tab] || (appends[op.tab] = []);\n    var dl = dels[op.tab] || (dels[op.tab] = {});\n    if (op.o === 'add') {\n      var row = op.row || {};\n      var id = cleanId_(row.id);\n      if (!id || t.byId[id]) return;\n      var o = { id: id, _new: true };\n      t.def.fields.forEach(function (f) { if (f[0] !== 'id') o[f[0]] = cell_(f[0], row[f[0]]); });\n      ap.push(o);\n      t.byId[id] = o;\n      applied++;\n    } else if (op.o === 'set') {\n      var r = t.byId[cleanId_(op.id)];\n      if (!r || dl[r.id]) return;\n      var f = op.f || {};\n      Object.keys(f).forEach(function (k) {\n        if (k === 'id' || !(k in t.col)) return;\n        var v = cell_(k, f[k]);\n        r[k] = v;\n        if (!r._new) t.sh.getRange(r._row, t.col[k] + 1).setValue(v);\n      });\n      applied++;\n    } else if (op.o === 'del') {\n      var d = t.byId[cleanId_(op.id)];\n      if (!d) return;\n      delete t.byId[d.id];\n      if (d._new) appends[op.tab] = ap.filter(function (x) { return x !== d; });\n      else dl[d.id] = d._row;\n      applied++;\n    }\n  });\n\n  Object.keys(tables).forEach(function (k) {\n    var t = tables[k];\n    var ap = appends[k] || [];\n    if (ap.length) {\n      var grid = ap.map(function (o) {\n        var line = [];\n        for (var i = 0; i < t.width; i++) line.push('');\n        t.def.fields.forEach(function (f) { line[t.col[f[0]]] = f[0] === 'id' ? o.id : o[f[0]]; });\n        return line;\n      });\n      t.sh.getRange(t.lastRow + 1, 1, grid.length, t.width).setValues(grid);\n    }\n    var rows = Object.keys(dels[k] || {}).map(function (id) { return dels[k][id]; }).sort(function (a, b) { return b - a; });\n    rows.forEach(function (r) { t.sh.deleteRow(r); });\n  });\n  return applied;\n}\n\nfunction cleanId_(id) {\n  id = String(id == null ? '' : id).trim();\n  return /^[A-Za-z0-9_.:-]{1,80}$/.test(id) ? id : '';\n}\n\n// Turns an app value into what goes in the cell. Text that starts with \"=\" is\n// kept as text, never run as a formula.\nfunction cell_(k, v) {\n  if (BOOL[k]) return v === true || v === 'TRUE' || v === 'true' ? 'TRUE' : 'FALSE';\n  if (NUM[k]) { var n = Number(v); return isFinite(n) ? n : ''; }\n  var s = v == null ? '' : String(v);\n  s = s.slice(0, MAX_LEN[k] || 500);\n  if (/^[=+@]/.test(s) || /^-[^\\s\\d]/.test(s)) s = \"'\" + s;\n  return s;\n}\n";
+document.getElementById('copy').onclick = async () => {
+  const s = document.getElementById('copied');
+  try { await navigator.clipboard.writeText(CODE); s.textContent = 'Copied. Now paste it in Apps Script.'; }
+  catch (_) {
+    const t = document.createElement('textarea'); t.value = CODE; document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); s.textContent = 'Copied. Now paste it in Apps Script.'; } catch (e) { s.textContent = 'Copy didn\'t work here. Open apps-script/Code.gs in the repository instead.'; }
+    t.remove();
+  }
+};
+</script>
+</body>
+</html>

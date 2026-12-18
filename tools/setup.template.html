@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up MyTasks</title>
+<meta name="claude:search" content="Step-by-step visual guide to set up the MyTasks to-do app: turn on GitHub Pages, paste and deploy the Google Sheet script, connect the phone with a QR code, and install the app. Includes a copy button for the script.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#080b17);--card:light-dark(#fff,#121933);--card2:light-dark(#f4f6fd,#19213f);--ink:light-dark(#0b0d14,#eef0f8);--mute:light-dark(#5b6379,#9aa3bd);--line:light-dark(#e3e7f3,#232c4d);--acc:light-dark(#1240e0,#8fa6ff);--amber:#f2a900;--green:#11a36a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+a{color:var(--acc);font-weight:600}
+.hero{background:linear-gradient(135deg,#0b2db8,#1d5cff 60%,#3f8cff);color:#fff;padding:40px 20px 60px;border-radius:0 0 32px 32px}
+.hero>div,.wrap{max-width:860px;margin:0 auto}
+.hero h1{font-size:clamp(32px,6vw,48px)}
+.hero p{max-width:60ch;opacity:.9;font-size:17px;margin:12px 0 0}
+.wrap{padding:0 16px 60px;margin-top:-34px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:stretch;background:var(--card);border-radius:22px;padding:16px;box-shadow:0 10px 30px -18px #0b1a5a55}
+.node{background:var(--card2);border-radius:16px;padding:12px;text-align:center;position:relative}
+.node b{display:block;font:600 16px "Space Grotesk",Inter,sans-serif}
+.node span{font-size:13px;color:var(--mute)}
+.node .ic{width:40px;height:40px;border-radius:12px;margin:0 auto 8px;display:grid;place-items:center;color:#fff}
+.node:not(:last-child)::after{content:"⇄";position:absolute;right:-12px;top:50%;transform:translateY(-50%);z-index:1;color:var(--acc);font-weight:700;background:var(--card);border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:13px}
+@media(max-width:620px){.flow{grid-template-columns:1fr 1fr}.node:nth-child(2)::after{display:none}}
+.who{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 4px}
+.who span{font-size:14px;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--card);box-shadow:0 4px 12px -8px #0b1a5a55}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;background:var(--card);border-radius:22px;padding:20px;margin-top:16px;box-shadow:0 10px 30px -20px #0b1a5a55}
+.num{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:#fff;font:700 22px "Space Grotesk",Inter,sans-serif;background:linear-gradient(135deg,var(--c1),var(--c2))}
+.step h2{font-size:23px;margin-top:4px}
+.step .time{font-size:13px;color:var(--mute);font-weight:600;margin-top:4px}
+.step ol{padding-left:20px;margin:12px 0 0}
+.step li{margin:6px 0}
+.k{display:inline-block;font-weight:600;background:var(--card2);border:1px solid var(--line);border-radius:7px;padding:0 7px;font-size:14.5px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#0b2db8,#2f7bff);color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:14px;border:0;font:600 15px Inter,sans-serif;cursor:pointer;min-height:46px;margin-top:12px}
+.btn.alt{background:var(--card2);color:var(--ink);border:1.5px solid var(--line)}
+.note{background:color-mix(in srgb,var(--amber) 14%,transparent);border-radius:14px;padding:10px 14px;margin-top:12px;font-size:15px}
+.mock{margin-top:14px;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;font-size:13.5px;background:var(--card2)}
+.mock .bar{background:var(--line);padding:6px 10px;font-weight:600;color:var(--mute);font-size:12px}
+.mock .body{padding:12px;display:grid;gap:8px}
+.mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mfield{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:4px 10px}
+.hl{outline:3px solid var(--amber);outline-offset:2px;border-radius:8px}
+.side{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px}
+.side ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;color:var(--mute)}
+.side li{padding:3px 8px;border-radius:6px}
+.done{background:var(--card);border-radius:22px;padding:22px;margin-top:16px;text-align:center;box-shadow:0 10px 30px -20px #0b1a5a55}
+.done h2{font-size:24px}
+#copied{color:var(--green);font-weight:600;margin-left:10px}
+</style>
+</head>
+<body>
+<header class="hero"><div>
+<h1>Set up MyTasks</h1>
+<p>About 10 minutes, once. I've built the app, the sheet and the script. These are the few steps that need your own accounts.</p>
+</div></header>
+<main class="wrap">
+<div class="flow" aria-label="How the parts connect">
+ <div class="node"><div class="ic" style="background:#1240e0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div><b>App on your phone</b><span>Tick, drag, add by voice</span></div>
+ <div class="node"><div class="ic" style="background:#0aa5a5"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></div><b>Bridge script</b><span>Lives inside your sheet</span></div>
+ <div class="node"><div class="ic" style="background:#11a36a"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg></div><b>Google Sheet</b><span>Where your tasks live</span></div>
+ <div class="node"><div class="ic" style="background:#ff5a3c"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l2-4a7 7 0 1 1 3 3z"/></svg></div><b>Claude chat</b><span>"Add…" or "What's due today?"</span></div>
+</div>
+<div class="who"><span>Step 1 on GitHub</span><span>Steps 2 and 3 in your sheet</span><span>Step 4 on your phone</span></div>
+
+<section class="step" style="--c1:#1f2328;--c2:#57606a">
+ <div class="num">1</div>
+ <div>
+  <h2>Turn on the app's web address</h2>
+  <p class="time">GitHub · 1 minute · best on a computer</p>
+  <ol>
+   <li>Open the Pages settings of your MyTasks repository.</li>
+   <li>Under <b>Branch</b>, pick <span class="k">main</span> and <span class="k">/ (root)</span>, then press <span class="k">Save</span>.</li>
+   <li>Wait a minute or two. The app then lives at <b>ahmedoooov.github.io/MyTasks</b>.</li>
+  </ol>
+  <a class="btn" href="https://github.com/Ahmedoooov/MyTasks/settings/pages" target="_blank" rel="noopener">Open the Pages settings</a>
+  <div class="mock" aria-hidden="true"><div class="bar">GitHub · Settings</div><div class="body side">
+   <ul><li>General</li><li>Branches</li><li class="hl">Pages</li></ul>
+   <div style="display:grid;gap:8px"><b>Build and deployment</b><div class="mrow">Source: <span class="mfield">Deploy from a branch</span></div><div class="mrow">Branch: <span class="mfield hl">main</span><span class="mfield hl">/ (root)</span><span class="mfield hl">Save</span></div></div>
+  </div></div>
+  <p class="note">If GitHub says Pages needs an upgrade for private repositories, tell me and I'll sort it out with you.</p>
+ </div>
+</section>
+
+<section class="step" style="--c1:#0aa5a5;--c2:#34d1c4">
+ <div class="num">2</div>
+ <div>
+  <h2>Paste the bridge script into your sheet</h2>
+  <p class="time">Google Sheets · 2 minutes · on a computer</p>
+  <ol>
+   <li>Open your <b>ToDo App</b> sheet, then the menu <span class="k">Extensions</span> › <span class="k">Apps Script</span>.</li>
+   <li>Delete everything in the editor, press the button below, and paste.</li>
+   <li>Press the save icon (or <span class="k">Ctrl</span>+<span class="k">S</span>).</li>
+  </ol>
+  <button class="btn" id="copy">Copy the script</button><span id="copied" role="status"></span>
+  <br><a class="btn alt" href="https://docs.google.com/spreadsheets/d/1qVK5XntWtsWwM1oOVN9mlw9b924pXAUMunWvRd4akuA/edit" target="_blank" rel="noopener">Open the ToDo App sheet</a>
+ </div>
+</section>
+
+<section class="step" style="--c1:#11a36a;--c2:#3fd08f">
+ <div class="num">3</div>
+ <div>
+  <h2>Switch the script on</h2>
+  <p class="time">Apps Script · 3 minutes</p>
+  <ol>
+   <li>Top right, press <span class="k">Deploy</span> › <span class="k">New deployment</span>.</li>
+   <li>Next to "Select type", press the gear <span class="k"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span> and pick <span class="k">Web app</span>.</li>
+   <li>Set <b>Execute as</b> to <span class="k">Me</span> and <b>Who has access</b> to <span class="k">Anyone</span>, then press <span class="k">Deploy</span>.</li>
+   <li>Press <span class="k">Authorize access</span> and pick your Google account.</li>
+   <li>Google shows "Google hasn't verified this app". That's normal for a script you made yourself: press <span class="k">Advanced</span> › <span class="k">Go to … (unsafe)</span> › <span class="k">Allow</span>.</li>
+   <li>Copy the <b>Web app URL</b> it shows (it ends in <b>/exec</b>), then press <span class="k">Done</span>.</li>
+  </ol>
+  <div class="mock" aria-hidden="true"><div class="bar">New deployment</div><div class="body">
+   <div class="mrow">Select type <span class="mfield hl">⚙ Web app</span></div>
+   <div class="mrow">Execute as <span class="mfield hl">Me</span></div>
+   <div class="mrow">Who has access <span class="mfield hl">Anyone</span></div>
+   <div class="mrow"><span class="mfield hl" style="background:#1240e0;color:#fff;border-color:#1240e0">Deploy</span></div>
+  </div></div>
+  <p class="note">"Anyone" only lets the app reach the script without a Google sign-in. Every request must carry a secret code that only your phone gets, so nobody else can read or change your tasks.</p>
+ </div>
+</section>
+
+<section class="step" style="--c1:#ff5a3c;--c2:#ff8a5c">
+ <div class="num">4</div>
+ <div>
+  <h2>Connect your phone</h2>
+  <p class="time">Sheet + phone · 2 minutes</p>
+  <ol>
+   <li>Go back to the sheet's tab and reload it. A new menu <span class="k">To-do app</span> appears.</li>
+   <li>Press <span class="k">To-do app</span> › <span class="k">Connect phone</span>. If it asks, paste the Web app URL from step 3. Approve any Google prompt the first time.</li>
+   <li>A QR code appears. Scan it with your phone's camera.</li>
+   <li>MyTasks opens. Press <span class="k">Connect</span>, and your tasks load from the sheet.</li>
+   <li>Put it on your home screen: in Chrome press <span class="k">⋮</span> › <span class="k">Add to Home screen</span> (or <span class="k">Install app</span>).</li>
+  </ol>
+ </div>
+</section>
+
+<section class="done">
+ <h2>That's it</h2>
+ <p>From then on, use the app, or tell Claude "add … to my list" and "what's due today?". Both use the same sheet.</p>
+</section>
+</main>
+<script>
+const CODE = __CODE__;
+document.getElementById('copy').onclick = async () => {
+  const s = document.getElementById('copied');
+  try { await navigator.clipboard.writeText(CODE); s.textContent = 'Copied. Now paste it in Apps Script.'; }
+  catch (_) {
+    const t = document.createElement('textarea'); t.value = CODE; document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); s.textContent = 'Copied. Now paste it in Apps Script.'; } catch (e) { s.textContent = 'Copy didn\'t work here. Open apps-script/Code.gs in the repository instead.'; }
+    t.remove();
+  }
+};
+</script>
+</body>
+</html>
