@@ -1,7 +1,7 @@
 /* MyTasks app. Data lives in your Google Sheet; this file is the whole app. */
 (() => {
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 
 /* ---------- Small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -47,6 +47,7 @@ let D = null;
 let view = { tab: 'today', list: null };
 let syncState = { s: conn ? 'busy' : 'demo', msg: '' };
 let dragging = false, renderLater = false;
+let problem = null; // why the last sync failed: { kind: 'reach' | 'script', text }
 
 function emptyData() { return { projects: [], lists: [], tasks: [], subs: [] }; }
 function normalize(d) {
@@ -131,11 +132,15 @@ function scheduleFlush(ms = 600) { if (!conn) return; clearTimeout(flushTimer); 
 async function call(ops) {
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
   try {
-    const r = ops
-      ? await fetch(conn.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: conn.t, ops }), signal: ctl.signal })
-      : await fetch(conn.u + '?t=' + encodeURIComponent(conn.t) + '&_=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
-    if (!r.ok) throw new Error('http ' + r.status);
-    const j = await r.json();
+    let r;
+    try {
+      r = ops
+        ? await fetch(conn.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: conn.t, ops }), signal: ctl.signal })
+        : await fetch(conn.u + '?t=' + encodeURIComponent(conn.t) + '&_=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+    } catch (err) { const e = new Error(err && err.name === 'AbortError' ? 'The script took too long to answer.' : 'The script could not be reached.'); e.reach = true; throw e; }
+    if (!r.ok) throw new Error('The script answered with error ' + r.status + '.');
+    let j;
+    try { j = await r.json(); } catch (_) { const e = new Error('The script did not answer like MyTasks expects.'); e.reach = true; throw e; }
     if (!j.ok) { const e = new Error(j.error || 'error'); e.auth = j.error === 'auth'; throw e; }
     return j;
   } finally { clearTimeout(to); }
@@ -154,19 +159,34 @@ async function flush() {
     for (const o of queue) applyOp(D, o);
     save(K.data, D);
     save(K.synced, Date.now());
-    retry = 0;
+    retry = 0; problem = null;
     setSync(queue.length ? 'busy' : 'ok');
     render();
     if (queue.length) scheduleFlush(50);
   } catch (e) {
-    if (e.auth) setSync('err', 'Reconnect');
+    if (e.auth) { problem = null; setSync('err', 'Reconnect'); }
     else {
-      setSync(navigator.onLine === false ? 'off' : 'err');
+      if (navigator.onLine === false) { problem = null; setSync('off'); }
+      else {
+        const alive = e.reach ? await probe() : true;
+        problem = alive ? { kind: 'script', text: e.message } : { kind: 'reach', text: e.message };
+        setSync('err');
+      }
+      render();
       retry = Math.min(retry + 1, 6);
       clearTimeout(flushTimer);
       flushTimer = setTimeout(flush, 3000 * 2 ** retry);
     }
   } finally { flushing = false; }
+}
+
+// Asks the script for its name only, without the code: tells "can't reach it" apart from other errors.
+async function probe() {
+  try {
+    const r = await fetch(conn.u + '?_=' + Date.now(), { cache: 'no-store' });
+    const j = await r.json();
+    return j && j.app === 'MyTasks';
+  } catch (_) { return false; }
 }
 
 function setSync(s, msg = '') {
@@ -223,6 +243,7 @@ const grp = (name, arr, cls, ctx = 'today') => arr.length ? `<h3 class="grp ${cl
 function banner() {
   if (!conn) return `<div class="banner">${I.info}<span>You're looking at sample tasks.</span><button data-go="settings">Connect</button></div>`;
   if (syncState.s === 'err' && syncState.msg === 'Reconnect') return `<div class="banner">${I.info}<span>This phone needs to connect again.</span><button data-go="settings">How</button></div>`;
+  if (problem) return `<div class="banner">${I.info}<span>Your tasks aren't syncing with the sheet yet.</span><button data-go="settings">How to fix</button></div>`;
   return '';
 }
 
@@ -604,7 +625,7 @@ function openSettings() {
   const when = synced ? new Date(synced).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const sheetCard = conn
-    ? `<div class="card"><h3>Google Sheet</h3><p><span class="ok">Connected.</span> Last synced: ${esc(when)}.${queue.length ? ` ${queue.length} changes waiting to save.` : ''}</p>${syncState.msg === 'Reconnect' ? '<p>The connection code changed. Open your sheet and use To-do app, then Connect phone, to connect again.</p>' : ''}<div class="row2"><button class="secondary" id="s-sync">Sync now</button><button class="danger" id="s-off">Disconnect</button></div></div>`
+    ? `<div class="card"><h3>Google Sheet</h3><p><span class="ok">Connected.</span> Last synced: ${esc(when)}.${queue.length ? ` ${queue.length} changes waiting to save.` : ''}</p>${syncState.msg === 'Reconnect' ? '<p>The connection code changed. Open your sheet and use To-do app, then Connect phone, to connect again.</p>' : ''}${problemHtml()}<div class="row2"><button class="secondary" id="s-sync">Sync now</button><button class="danger" id="s-off">Disconnect</button></div></div>`
     : `<div class="card"><h3>Connect your Google Sheet</h3><p>Right now you see sample tasks. To use your own:</p><ol class="steps"><li>Open your ToDo App sheet on a computer.</li><li>Click the <b>To-do app</b> menu, then <b>Connect phone</b>.</li><li>Scan the code with this phone's camera.</li></ol></div>`;
   sheet(`<h2>Settings</h2>${sheetCard}
 <div class="card"><h3>Your name</h3><p>For the greeting on Today.</p><input type="text" id="s-name" value="${esc(prefs.name)}" placeholder="Your first name" maxlength="40" style="margin-top:8px"></div>
@@ -625,6 +646,13 @@ ${standalone ? '' : `<div class="card"><h3>Put it on your home screen</h3>${inst
     D = normalize(load(K.demo, null) || demoData());
     setSync('demo'); closeSheet(); toast('Disconnected. Showing sample tasks.');
   };
+}
+function problemHtml() {
+  if (!problem) return '';
+  if (problem.kind === 'reach') return `<p><b>Not syncing yet.</b> The app can't reach your sheet's script. One setting fixes it, on a computer:</p>
+<ol class="fix"><li>Open the ToDo App sheet, then <b>Extensions</b> › <b>Apps Script</b>.</li><li>Press <b>Deploy</b> › <b>Manage deployments</b>, then the pencil icon.</li><li>Set <b>Version</b> to <b>New version</b>, <b>Execute as</b> to <b>Me</b>, and <b>Who has access</b> to <b>Anyone</b>.</li><li>Press <b>Deploy</b>, then come back and press <b>Sync now</b>.</li></ol>
+<p class="why">Details: ${esc(problem.text)}</p>`;
+  return `<p><b>Not syncing yet.</b> Your sheet's script answered with an error. Tell Claude what it says:</p><p class="why">${esc(problem.text)}</p>`;
 }
 function applyTheme() {
   if (prefs.theme === 'auto') document.documentElement.removeAttribute('data-theme');

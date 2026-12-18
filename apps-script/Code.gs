@@ -11,6 +11,7 @@
  */
 
 var APP_URL = 'https://ahmedoooov.github.io/MyTasks/';
+var SCRIPT_VERSION = 2;
 
 // Each tab the app uses: field name in the app, and header label in the sheet.
 var TABS = {
@@ -29,6 +30,7 @@ var MAX_LEN = { notes: 5000 };
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('To-do app')
     .addItem('Connect phone', 'connectPhone')
+    .addItem('Check the connection', 'checkConnection')
     .addSeparator()
     .addItem('Change the web app address', 'changeWebAppUrl')
     .addItem('Make a new connection code', 'newConnectionCode')
@@ -52,6 +54,45 @@ function connectPhone() {
     '<script>new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(link) + ',width:240,height:240,correctLevel:QRCode.CorrectLevel.L});</script>'
   ).setWidth(380).setHeight(470);
   ui.showModalDialog(html, 'Connect MyTasks');
+}
+
+// Checks the sheet tabs, then calls the web app the way the phone does
+// (without a Google sign-in), and says in plain words what to fix.
+function checkConnection() {
+  var ui = SpreadsheetApp.getUi();
+  var lines = [];
+  try {
+    var d = load_();
+    lines.push('✅ Sheet: OK (' + d.tasks.length + ' tasks in ' + d.lists.length + ' lists).');
+  } catch (err) {
+    lines.push('❌ Sheet: ' + (err && err.message || err));
+  }
+  var url = PropertiesService.getScriptProperties().getProperty('WEBAPP_URL');
+  if (!url) {
+    lines.push('❌ Web app address: not saved yet. Use "Connect phone" first.');
+  } else {
+    var fix = 'To fix it: Extensions > Apps Script > Deploy > Manage deployments > pencil icon > ' +
+      'Version: New version, Execute as: Me, Who has access: Anyone > Deploy. Then run this check again.';
+    try {
+      var r = UrlFetchApp.fetch(url, { followRedirects: true, muteHttpExceptions: true });
+      var body = r.getContentText();
+      var code = r.getResponseCode();
+      if (/"app"\s*:\s*"MyTasks"/.test(body)) {
+        lines.push('✅ Web app: OK. The phone can reach it.');
+        lines.push('If the phone still says "Not synced", reconnect it: "Connect phone", scan the code again.');
+      } else if (/MyTasks is running/.test(body) || /Script function not found/i.test(body)) {
+        lines.push('❌ Web app: it is running an older copy of the script.\n' + fix);
+      } else if (code === 401 || code === 403 || /accounts\.google\.com|ServiceLogin|signin/i.test(body)) {
+        lines.push('❌ Web app: it only lets in people who are signed in, so the phone is turned away.\n' + fix);
+      } else {
+        lines.push('❌ Web app: it answered something unexpected (code ' + code + ').\n' + fix);
+      }
+    } catch (err) {
+      lines.push('❌ Web app: it could not be reached (' + (err && err.message || err) + ').\n' +
+        'Check the address with "Change the web app address".');
+    }
+  }
+  ui.alert('MyTasks check', lines.join('\n\n'), ui.ButtonSet.OK);
 }
 
 function changeWebAppUrl() {
@@ -108,9 +149,7 @@ function token_() {
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  if (!p.t) {
-    return HtmlService.createHtmlOutput('<p style="font:16px Arial">MyTasks is running. Open the app to use it.</p>');
-  }
+  if (!p.t) return json_({ ok: false, app: 'MyTasks', version: SCRIPT_VERSION, error: 'no code' });
   if (p.t !== token_()) return json_({ ok: false, error: 'auth' });
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
