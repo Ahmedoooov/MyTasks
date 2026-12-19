@@ -60,6 +60,17 @@ and a task with no valid List ID is moved to the `inbox` list.
 in Ahmed's time zone (Africa/Casablanca). Overdue first, starred first within each group.
 The app picks up sheet changes the next time it opens or syncs.
 
+## Voice (Gemini)
+
+The mic in the app records until Ahmed taps stop, converts the recording to
+16 kHz WAV and sends it to the script (`{t, ai: {audio, mime, text, listId}}`).
+The script (`ai_` in Code.gs) sends the audio, today's date, the lists and the
+tasks to Gemini, and gets back JSON: tasks to add (shown for him to check before
+saving) and/or an answer to his question. The Gemini key lives only in Script
+Properties (`GEMINI_KEY`, set from the sheet menu "Set up voice (AI key)").
+Models are tried in order (`GEMINI_MODELS` in Code.gs, or a Script Property of
+the same name to override). Typed requests go the same way.
+
 ## Changing the app
 
 - Plain HTML, CSS and JavaScript, no build step: `index.html`, `styles.css`, `app.js`,

@@ -214,6 +214,14 @@ select,input[type=date],input[type=text],.f textarea{width:100%;font-size:16px;p
 .lang button{font-size:13px;font-weight:600;padding:4px 12px;border-radius:99px;color:var(--mute);min-height:34px}
 .lang button[aria-pressed=true]{background:var(--card2);color:var(--ink)}
 
+#v-form{margin-top:4px}
+.heard{color:var(--mute);font-size:14px;margin:14px 2px 6px;font-style:italic}
+.answer{background:var(--card2);border-radius:18px;padding:14px 16px;margin:10px 0;font-size:16px;line-height:1.55}
+.answer.warn{background:color-mix(in srgb,var(--star) 16%,transparent)}
+.v-subs{margin:0;padding-left:18px;font-size:15px}
+.v-subs li{margin:2px 0}
+.pv+.pv{margin-top:10px}
+
 /* Settings */
 .card{background:var(--card2);border-radius:18px;padding:14px 16px;margin-top:14px}
 .card h3{font-size:17px;margin-bottom:4px}

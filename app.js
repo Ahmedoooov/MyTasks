@@ -1,7 +1,7 @@
 /* MyTasks app. Data lives in your Google Sheet; this file is the whole app. */
 (() => {
 'use strict';
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 
 /* ---------- Small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -547,74 +547,177 @@ function nextDay(d) {
   }
   return '';
 }
-let rec = null;
+/* Voice: record until you tap stop, then Gemini (through the sheet's script)
+   either fills in tasks to check before saving, or answers a question. */
+let rec = null, recStream = null, recTimer = 0;
+const MAX_REC_SECONDS = 180;
+
+function b64(buf) {
+  const bytes = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+// Converts the recording to 16 kHz mono WAV, which every Gemini model reads.
+async function toWav(blob) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ac = new AC();
+    const audio = await ac.decodeAudioData(await blob.arrayBuffer());
+    ac.close && ac.close();
+    const rate = 16000, len = Math.max(1, Math.ceil(audio.duration * rate));
+    const off = new OfflineAudioContext(1, len, rate);
+    const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
+    const pcm = (await off.startRendering()).getChannelData(0);
+    const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+    for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    return { audio: b64(buf), mime: 'audio/wav' };
+  } catch (_) {
+    return { audio: b64(await blob.arrayBuffer()), mime: (blob.type || 'audio/webm').split(';')[0] };
+  }
+}
+
+async function askAi(req) {
+  if (queue.length) { try { await flush(); } catch (_) {} }
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 90000);
+  try {
+    const r = await fetch(conn.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: conn.t, ai: req }), signal: ctl.signal });
+    const j = await r.json();
+    if (!j.ok) return { error: j.error === 'auth' ? 'auth' : 'ai', detail: j.error };
+    return j.ai || { error: 'old-script' };
+  } catch (e) {
+    return { error: navigator.onLine === false ? 'offline' : 'reach', detail: String(e && e.message || e) };
+  } finally { clearTimeout(to); }
+}
+
+function aiErrorText(r) {
+  return {
+    'no-key': 'Voice needs a one-time setup: in your sheet, open To-do app › Set up voice (AI key).',
+    'bad-key': 'Gemini didn\'t accept the saved key. In your sheet, open To-do app › Set up voice (AI key) and paste it again.',
+    'old-script': 'Your sheet\'s script needs the latest version before voice can work.',
+    'offline': 'You\'re offline. Try again when you have a connection.',
+    'reach': 'I couldn\'t reach your sheet. Check your connection and try again.',
+    'auth': 'This phone needs to connect to your sheet again (Settings).',
+    'empty': 'I didn\'t catch anything. Try again.'
+  }[r.error] || 'Gemini couldn\'t handle that just now. Try again in a moment.';
+}
+
 function openVoice() {
   if (!D.lists.length) { toast('Make a project first, in Projects'); go('projects'); return; }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const fallback = view.tab === 'list' ? view.list : null;
-  sheet(`<h2>Quick add</h2>
-<div class="lang" role="group" aria-label="Voice language"><button data-lang="en-US" aria-pressed="${prefs.lang === 'en-US'}">English</button><button data-lang="fr-FR" aria-pressed="${prefs.lang === 'fr-FR'}">Français</button></div>
-<button class="micbig" id="v-mic" aria-label="Start or stop listening"><span></span><span></span>${I.mic}</button>
-<p class="vstate" id="v-state"></p>
-<textarea id="v-in" rows="2" placeholder="add call the caterer tomorrow to Events, important" aria-label="What to add"></textarea>
-<div class="pv" id="v-pv" hidden>
- <label class="row"><span>Task</span><input type="text" id="v-title" maxlength="500"></label>
- <label class="row"><span>List</span><select id="v-list">${listOptions(fallback || inboxId())}</select></label>
- <label class="row"><span>Due</span><input type="date" id="v-due"></label>
- <div class="row"><span>Priority</span><button type="button" class="tog" id="v-star" aria-pressed="false">${I.star}<b>Normal</b></button></div>
-</div>
-<button class="primary wide" id="v-add" style="margin-top:14px" disabled>Add task</button>`, () => { if (rec) { try { rec.abort(); } catch (_) {} rec = null; } });
-  const touched = {};
-  const st = $('#v-state'), mic = $('#v-mic');
-  const setStar = on => { $('#v-star').setAttribute('aria-pressed', on); $('#v-star').querySelector('b').textContent = on ? 'Starred' : 'Normal'; };
-  const upd = () => {
-    const r = parseVoice($('#v-in').value, fallback);
-    $('#v-pv').hidden = !$('#v-in').value.trim();
-    if (!touched.title) $('#v-title').value = r.title;
-    if (!touched.list) $('#v-list').value = r.lid;
-    if (!touched.due) $('#v-due').value = r.due;
-    if (!touched.star) setStar(r.star);
-    $('#v-add').disabled = !$('#v-title').value.trim();
-  };
-  $('#v-in').oninput = upd;
-  $('#v-title').oninput = () => { touched.title = true; $('#v-add').disabled = !$('#v-title').value.trim(); };
-  $('#v-list').onchange = () => { touched.list = true; };
-  $('#v-due').onchange = () => { touched.due = true; };
-  $('#v-star').onclick = () => { touched.star = true; setStar($('#v-star').getAttribute('aria-pressed') !== 'true'); };
-  $('#v-in').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#v-add').click(); } };
-  $('#sheet').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
-    prefs.lang = b.dataset.lang; save(K.prefs, prefs);
-    $('#sheet').querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    if (rec) { try { rec.abort(); } catch (_) {} }
-  });
-  $('#v-add').onclick = () => {
-    const title = $('#v-title').value.trim(); if (!title) return;
-    const lid = $('#v-list').value, due = isDate($('#v-due').value) ? $('#v-due').value : '';
-    addTask(lid, title, { due, star: $('#v-star').getAttribute('aria-pressed') === 'true' });
-    closeSheet();
-    toast('Added to ' + (getL(lid)?.name || 'your list'));
-  };
-  if (!SR) {
-    mic.disabled = true; mic.style.opacity = .45;
-    st.textContent = 'Type what to add. On a phone, the mic on your keyboard works too.';
-    $('#v-in').focus();
-    return;
+  const canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  sheet(`<h2>Talk to MyTasks</h2>
+<p class="hint">Add tasks or ask about them, like "what's due next week?". Take your time: I listen until you tap stop.</p>
+<button class="micbig" id="v-mic" aria-label="Start recording"><span></span><span></span>${I.mic}</button>
+<p class="vstate" id="v-state">${canRec ? 'Tap the mic to start' : 'Type your request below'}</p>
+<form id="v-form" class="add sm"><input id="v-text" placeholder="Or type it here" autocomplete="off" aria-label="Type a request" maxlength="2000"><button aria-label="Send">${I.right}</button></form>
+<div id="v-out"></div>`, stopRec);
+  const st = $('#v-state'), mic = $('#v-mic'), out = $('#v-out');
+  if (!canRec) { mic.disabled = true; mic.style.opacity = .45; }
+
+  const busy = msg => { st.textContent = msg; mic.disabled = true; out.innerHTML = ''; };
+  const ready = msg => { st.textContent = msg; mic.disabled = !canRec; mic.classList.remove('on'); mic.setAttribute('aria-label', 'Start recording'); };
+
+  async function run(req) {
+    if (!conn) {
+      if (req.text) return showLocal(req.text);
+      ready('Connect your sheet in Settings to use voice.'); return;
+    }
+    busy('Thinking…');
+    const r = await askAi({ ...req, listId: fallback || '' });
+    if (r.error) {
+      ready('');
+      out.innerHTML = `<div class="answer warn">${esc(aiErrorText(r))}</div>`;
+      if (req.text && (r.error === 'no-key' || r.error === 'old-script')) showLocal(req.text, true);
+      return;
+    }
+    ready('Tap the mic to say more');
+    show(r);
   }
-  const start = () => {
+
+  function show(r) {
+    let html = r.heard ? `<p class="heard">I heard: “${esc(r.heard)}”</p>` : '';
+    if (r.answer) html += `<div class="answer">${esc(r.answer).replace(/\n/g, '<br>')}</div>`;
+    if (r.kind === 'add' && r.tasks.length) {
+      html += r.tasks.map((t, i) => `<div class="pv" data-i="${i}">
+ <label class="row"><span>Task</span><input type="text" class="v-title" value="${esc(t.title)}" maxlength="500"></label>
+ <label class="row"><span>List</span><select class="v-list">${listOptions(getL(t.listId) ? t.listId : (fallback || inboxId()))}</select></label>
+ <label class="row"><span>Due</span><input type="date" class="v-due" value="${esc(t.due)}"></label>
+ <div class="row"><span>Priority</span><button type="button" class="tog v-star" aria-pressed="${t.star}">${I.star}<b>${t.star ? 'Starred' : 'Normal'}</b></button></div>
+ ${t.notes ? `<label class="row"><span>Notes</span><textarea class="v-notes" rows="2" maxlength="5000">${esc(t.notes)}</textarea></label>` : ''}
+ ${t.subtasks.length ? `<div class="row"><span>Steps</span><ul class="v-subs">${t.subtasks.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}
+ <button type="button" class="v-skip ghost" style="padding:4px 0">${I.x}Leave this one out</button>
+</div>`).join('') + `<button class="primary wide" id="v-add" style="margin-top:14px">${r.tasks.length > 1 ? `Add ${r.tasks.length} tasks` : 'Add task'}</button>`;
+    }
+    out.innerHTML = html;
+    out.querySelectorAll('.v-star').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? 'Starred' : 'Normal'; });
+    out.querySelectorAll('.v-skip').forEach(b => b.onclick = () => {
+      b.closest('.pv').remove();
+      const n = out.querySelectorAll('.pv').length, add = $('#v-add');
+      if (!n) add.remove(); else add.textContent = n > 1 ? `Add ${n} tasks` : 'Add task';
+    });
+    const addBtn = $('#v-add');
+    if (addBtn) addBtn.onclick = () => {
+      let n = 0, last = '';
+      out.querySelectorAll('.pv').forEach(card => {
+        const title = card.querySelector('.v-title').value.trim(); if (!title) return;
+        const lid = card.querySelector('.v-list').value, due = card.querySelector('.v-due').value;
+        const t = r.tasks[+card.dataset.i];
+        const row = addTask(lid, title, { due: isDate(due) ? due : '', star: card.querySelector('.v-star').getAttribute('aria-pressed') === 'true', notes: card.querySelector('.v-notes')?.value || '' });
+        t.subtasks.forEach((s, k) => change(add('subs', { id: nid('s'), tid: row.id, text: s, done: false, order: k + 1 })));
+        n++; last = getL(lid)?.name || '';
+      });
+      closeSheet();
+      toast(n > 1 ? `Added ${n} tasks` : n ? 'Added to ' + last : 'Nothing added');
+    };
+  }
+
+  // Without the AI (demo, or not set up yet): the simple word rules.
+  function showLocal(text, keepMsg) {
+    const p = parseVoice(text, fallback);
+    if (!p.title) return;
+    const r = { kind: 'add', heard: '', answer: '', tasks: [{ title: p.title, listId: p.lid, due: p.due, notes: '', star: p.star, subtasks: [] }] };
+    const msg = keepMsg ? out.innerHTML : '';
+    show(r);
+    if (msg) out.insertAdjacentHTML('afterbegin', msg);
+    ready(keepMsg ? '' : 'Sample mode: simple matching, no AI.');
+  }
+
+  $('#v-form').onsubmit = e => { e.preventDefault(); const v = $('#v-text').value.trim(); if (v) run({ text: v }); };
+
+  mic.onclick = async () => {
+    if (rec) { stopRec(true); return; }
+    if (!conn) { ready('Connect your sheet in Settings to use voice. You can type to try it with sample tasks.'); return; }
     try {
-      rec = new SR(); rec.lang = prefs.lang; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-      rec.onstart = () => { mic.classList.add('on'); st.textContent = prefs.lang === 'fr-FR' ? 'Je vous écoute…' : 'Listening…'; };
-      rec.onresult = e => { let txt = ''; for (const r of e.results) txt += r[0].transcript; $('#v-in').value = txt; upd(); };
-      rec.onerror = e => {
-        st.textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked. Allow it for this app, or type instead.'
-          : e.error === 'no-speech' ? 'I didn\'t hear anything. Tap the mic to try again.' : 'Voice stopped. Tap the mic to try again, or type.';
-      };
-      rec.onend = () => { mic.classList.remove('on'); rec = null; if (st.textContent.startsWith('Listening') || st.textContent.startsWith('Je')) st.textContent = $('#v-in').value.trim() ? 'Check it below, then add.' : 'Tap the mic and speak.'; };
-      rec.start();
-    } catch (_) { st.textContent = 'Tap the mic and speak, or type.'; }
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (_) { ready('The microphone is blocked. Allow it for this app in your browser settings.'); return; }
+    const chunks = [];
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    rec = new MediaRecorder(recStream, type ? { mimeType: type } : undefined);
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      const send = rec && rec._send; rec = null;
+      recStream && recStream.getTracks().forEach(t => t.stop()); recStream = null;
+      clearInterval(recTimer);
+      if (!send || !chunks.length) { if (sheetOpen) ready('Tap the mic to start'); return; }
+      busy('Getting it ready…');
+      const blob = new Blob(chunks, { type: chunks[0].type || type || 'audio/webm' });
+      run(await toWav(blob));
+    };
+    rec.start(1000);
+    mic.classList.add('on'); mic.setAttribute('aria-label', 'Stop recording'); out.innerHTML = '';
+    const t0 = Date.now();
+    const tick = () => { const s = Math.round((Date.now() - t0) / 1000); st.textContent = `Listening… ${Math.floor(s / 60)}:${pad(s % 60)} · tap to stop`; if (s >= MAX_REC_SECONDS) stopRec(true); };
+    tick(); recTimer = setInterval(tick, 500);
   };
-  mic.onclick = () => { if (rec) { try { rec.stop(); } catch (_) {} } else start(); };
-  start();
+}
+function stopRec(send) {
+  if (!rec) return;
+  rec._send = send === true;
+  try { rec.stop(); } catch (_) {}
 }
 
 /* ---------- Settings ---------- */
@@ -630,12 +733,10 @@ function openSettings() {
   sheet(`<h2>Settings</h2>${sheetCard}
 <div class="card"><h3>Your name</h3><p>For the greeting on Today.</p><input type="text" id="s-name" value="${esc(prefs.name)}" placeholder="Your first name" maxlength="40" style="margin-top:8px"></div>
 <div class="card"><h3>Look</h3><div class="seg" style="margin-top:8px">${['auto', 'light', 'dark'].map(x => `<button data-theme="${x}" aria-pressed="${prefs.theme === x}">${{ auto: 'Match phone', light: 'Light', dark: 'Dark' }[x]}</button>`).join('')}</div></div>
-<div class="card"><h3>Voice language</h3><div class="seg" style="margin-top:8px"><button data-vl="en-US" aria-pressed="${prefs.lang === 'en-US'}">English</button><button data-vl="fr-FR" aria-pressed="${prefs.lang === 'fr-FR'}">Français</button></div></div>
 ${standalone ? '' : `<div class="card"><h3>Put it on your home screen</h3>${installEvt ? '<div class="row2"><button class="primary" id="s-inst">Install MyTasks</button></div>' : '<p>In Chrome, tap the ⋮ menu, then <b>Add to Home screen</b>. On iPhone, tap Share, then <b>Add to Home Screen</b>.</p>'}</div>`}
 <p class="hint" style="text-align:center;margin-top:18px">MyTasks ${VERSION}</p>`);
   $('#s-name').onchange = e => { prefs.name = e.target.value.trim(); save(K.prefs, prefs); render(); };
   $('#sheet').querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { prefs.theme = b.dataset.theme; save(K.prefs, prefs); applyTheme(); $('#sheet').querySelectorAll('[data-theme]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-  $('#sheet').querySelectorAll('[data-vl]').forEach(b => b.onclick = () => { prefs.lang = b.dataset.vl; save(K.prefs, prefs); $('#sheet').querySelectorAll('[data-vl]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   if ($('#s-inst')) $('#s-inst').onclick = async () => { installEvt.prompt(); try { await installEvt.userChoice; } catch (_) {} installEvt = null; closeSheet(); };
   if ($('#s-sync')) $('#s-sync').onclick = () => { closeSheet(); flush(); };
   let armed = false;

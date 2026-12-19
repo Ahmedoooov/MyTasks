@@ -11,7 +11,12 @@
  */
 
 var APP_URL = 'https://ahmedoooov.github.io/MyTasks/';
-var SCRIPT_VERSION = 2;
+var SCRIPT_VERSION = 3;
+
+// Voice: Gemini models tried in this order (a busy or missing model falls through
+// to the next). Change them without editing code with a Script Property
+// GEMINI_MODELS, e.g. "gemini-3.8-flash,gemini-3.6-flash".
+var GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 
 // Each tab the app uses: field name in the app, and header label in the sheet.
 var TABS = {
@@ -30,6 +35,7 @@ var MAX_LEN = { notes: 5000 };
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('To-do app')
     .addItem('Connect phone', 'connectPhone')
+    .addItem('Set up voice (AI key)', 'setAiKey')
     .addSeparator()
     .addItem('Change the web app address', 'changeWebAppUrl')
     .addItem('Make a new connection code', 'newConnectionCode')
@@ -53,6 +59,22 @@ function connectPhone() {
     '<script>new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(link) + ',width:240,height:240,correctLevel:QRCode.CorrectLevel.L});</script>'
   ).setWidth(380).setHeight(470);
   ui.showModalDialog(html, 'Connect MyTasks');
+}
+
+// Saves the Gemini API key in Script Properties. It never leaves this script:
+// the app sends its voice here, and only this script talks to Gemini.
+function setAiKey() {
+  var ui = SpreadsheetApp.getUi();
+  var has = !!PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  var r = ui.prompt('Set up voice',
+    (has ? 'A key is already saved. Paste a new one to replace it, or press Cancel.\n\n' : '') +
+    'Paste your Gemini API key from aistudio.google.com (Get API key).',
+    ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var key = r.getResponseText().trim();
+  if (!/^[A-Za-z0-9_\-]{20,100}$/.test(key)) { ui.alert('That doesn\'t look like an API key. Nothing was saved.'); return; }
+  PropertiesService.getScriptProperties().setProperty('GEMINI_KEY', key);
+  ui.alert('Saved. Voice in the app now goes through Gemini.');
 }
 
 function changeWebAppUrl() {
@@ -121,6 +143,10 @@ function doPost(e) {
   var body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad request' }); }
   if (!body || body.t !== token_()) return json_({ ok: false, error: 'auth' });
+  if (body.ai) {
+    try { return json_({ ok: true, ai: ai_(body.ai) }); }
+    catch (err) { return json_({ ok: true, ai: { error: 'ai', detail: String(err && err.message || err) } }); }
+  }
   var ops = Array.isArray(body.ops) ? body.ops.slice(0, 500) : [];
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -310,4 +336,121 @@ function cell_(k, v) {
   s = s.slice(0, MAX_LEN[k] || 500);
   if (/^[=+@]/.test(s) || /^-[^\s\d]/.test(s)) s = "'" + s;
   return s;
+}
+
+/* ---------- Voice assistant (Gemini) ---------- */
+
+// req: { audio: base64, mime, text, listId }. Returns
+// { kind: 'add' | 'answer', heard, tasks: [...], answer } or { error }.
+function ai_(req) {
+  var props = PropertiesService.getScriptProperties();
+  var key = props.getProperty('GEMINI_KEY');
+  if (!key) return { error: 'no-key' };
+  if (!req.audio && !String(req.text || '').trim()) return { error: 'empty' };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var d;
+  try { d = load_(); } finally { lock.releaseLock(); }
+
+  var tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone() || 'Africa/Casablanca';
+  var now = new Date();
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var weekday = Utilities.formatDate(now, tz, 'EEEE');
+  var pname = {}; d.projects.forEach(function (p) { pname[p.id] = p.name; });
+  var lname = {}; d.lists.forEach(function (l) { lname[l.id] = l.name; });
+  var lists = d.lists.map(function (l) { return { id: l.id, name: l.name, project: pname[l.pid] || '' }; });
+  var inbox = (d.lists.filter(function (l) { return l.id === 'inbox' || /^inbox$/i.test(l.name); })[0] || d.lists[0] || {}).id || '';
+  var subsBy = {}; d.subs.forEach(function (s) { (subsBy[s.tid] = subsBy[s.tid] || []).push((s.done ? '[x] ' : '[ ] ') + s.text); });
+  var cutoff = Utilities.formatDate(new Date(now.getTime() - 90 * 864e5), tz, 'yyyy-MM-dd');
+  var tasks = d.tasks.filter(function (t) { return !t.done || String(t.doneAt).slice(0, 10) >= cutoff; }).slice(0, 600).map(function (t) {
+    var l = d.lists.filter(function (x) { return x.id === t.lid; })[0] || {};
+    var o = { title: t.title, list: lname[t.lid] || '', project: pname[l.pid] || '', due: t.due || '', done: t.done };
+    if (t.star) o.starred = true;
+    if (t.done && t.doneAt) o.doneOn = Utilities.formatDate(new Date(t.doneAt), tz, 'yyyy-MM-dd');
+    if (t.notes) o.notes = String(t.notes).slice(0, 200);
+    if (subsBy[t.id]) o.subtasks = subsBy[t.id].slice(0, 10);
+    return o;
+  });
+  var openList = req.listId && lname[req.listId] ? 'The user is looking at the list "' + lname[req.listId] + '" (id ' + req.listId + ').' : '';
+
+  var prompt = [
+    'You are the voice assistant inside MyTasks, Ahmed\'s personal to-do app.',
+    'Today is ' + weekday + ' ' + today + ' (time zone ' + tz + ').',
+    req.audio ? 'His request is in the audio. He may speak English, French, Moroccan Darija or a mix, pause, or correct himself: use what he finally meant.'
+              : 'His request is this text: """' + String(req.text).slice(0, 4000) + '"""',
+    openList,
+    '',
+    'Decide what he wants:',
+    '- "add": he wants to add one or more tasks.',
+    '- "answer": he asks about his tasks (what is due, what is next week, what he finished, what is in a list...).',
+    'If he does both, use "add" and also fill "answer".',
+    '',
+    'Return only JSON in this shape:',
+    '{"kind":"add" or "answer","heard":"what he said, as a short transcript","tasks":[{"title":"","listId":"","due":"","notes":"","star":false,"subtasks":[]}],"answer":""}',
+    '',
+    'Rules for tasks:',
+    '- title: short, starts with a verb, in the language he used. Extra details (people, places, context) go in notes.',
+    '- listId: the id of the list he names or means, from Lists below. A project name means its first list. If nothing fits, use "' + (req.listId && lname[req.listId] ? req.listId : inbox) + '".',
+    '- due: YYYY-MM-DD. Resolve relative dates from today (tomorrow, Monday, next week = next Monday, demain, lundi prochain, fin du mois...). Empty if he gives no date.',
+    '- star: true only if he says it is important, urgent or a priority.',
+    '- subtasks: only steps he lists for that task; otherwise [].',
+    'Rules for answers:',
+    '- Use only the tasks below. Be short and clear, in the language he used. Plain text; use "- " at the start of a line for lists.',
+    '- Write dates as weekday, day and month (e.g. Monday 22 December). Say plainly if nothing matches.',
+    '',
+    'Lists: ' + JSON.stringify(lists),
+    'Tasks (open ones, and ones done in the last 90 days): ' + JSON.stringify(tasks)
+  ].join('\n');
+
+  var parts = [{ text: prompt }];
+  if (req.audio) parts.push({ inline_data: { mime_type: String(req.mime || 'audio/wav').split(';')[0], data: String(req.audio) } });
+  var payload = JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } });
+
+  var models = (props.getProperty('GEMINI_MODELS') || GEMINI_MODELS.join(',')).split(',').map(function (m) { return m.trim(); }).filter(String);
+  var lastErr = '';
+  for (var i = 0; i < models.length; i++) {
+    var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(models[i]) + ':generateContent', {
+      method: 'post', contentType: 'application/json', payload: payload, muteHttpExceptions: true,
+      headers: { 'x-goog-api-key': key }
+    });
+    var code = res.getResponseCode();
+    if (code === 200) {
+      var j = JSON.parse(res.getContentText());
+      var txt = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+      txt = txt.map(function (p) { return p.text || ''; }).join('');
+      return cleanAi_(txt, d, inbox);
+    }
+    lastErr = 'Gemini ' + code + ': ' + res.getContentText().slice(0, 300);
+    if (code === 400 && /API key/i.test(lastErr)) return { error: 'bad-key' };
+    if (code === 401 || code === 403) return { error: 'bad-key' };
+    if ([404, 429, 500, 502, 503, 504].indexOf(code) < 0) break;
+  }
+  return { error: 'ai', detail: lastErr };
+}
+
+// Checks what Gemini returned and keeps only what the app can use.
+function cleanAi_(txt, d, inbox) {
+  var o;
+  try { o = JSON.parse(String(txt).replace(/^```(?:json)?|```$/g, '').trim()); }
+  catch (err) { return { error: 'ai', detail: 'Gemini did not return JSON.' }; }
+  var ids = {}; d.lists.forEach(function (l) { ids[l.id] = true; });
+  var tasks = (Array.isArray(o.tasks) ? o.tasks : []).slice(0, 20).map(function (t) {
+    t = t || {};
+    var due = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : '';
+    return {
+      title: String(t.title || '').trim().slice(0, 300),
+      listId: ids[t.listId] ? t.listId : inbox,
+      due: due,
+      notes: String(t.notes || '').trim().slice(0, 2000),
+      star: t.star === true,
+      subtasks: (Array.isArray(t.subtasks) ? t.subtasks : []).map(function (x) { return String(x).trim().slice(0, 300); }).filter(String).slice(0, 20)
+    };
+  }).filter(function (t) { return t.title; });
+  return {
+    kind: o.kind === 'add' && tasks.length ? 'add' : 'answer',
+    heard: String(o.heard || '').slice(0, 2000),
+    tasks: tasks,
+    answer: String(o.answer || '').slice(0, 4000)
+  };
 }
